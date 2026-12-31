@@ -2,7 +2,8 @@
 
 ; General variables.
 globals
-[ percent-of-contributors     ; The current percent of agents that are contributors.
+[ any-change?                 ; Whether any agent moved or changed behavior during the current iteration.
+  percent-of-contributors     ; The current percent of agents that are contributors.
   effort ]                    ; Agents need effort to provide prosocial common-pool behavior and withstand pressure. The constant sets a limit to how much prosocial common-pool behavior an agent can contribute in a group and there is a 1:1 relationship between the two.
 
 ; Agent-specific variables.
@@ -27,46 +28,55 @@ to setup
   reset-ticks
 end
 
-; Simulate the sequence of processes, until either the number of contributors reaches 0 or all agents become contributors.
+; Simulate the sequence of processes, until all agents contribute, none do, or nothing changed during the iteration (equilibrium).
 to go
+  set any-change? false
   potentially-moving
   potentially-changing-behavior
   update-globals
-  if count turtles with [ contribution = effort ] = 0 or
-    count turtles with [ contribution = effort ] = count turtles
-    [ stop ]
   tick
+  if percent-of-contributors = 0 or percent-of-contributors = 100 or not any-change? [ stop ]
+end
+
+; An agent's ability to withstand pressure (article, equations 1 and 2).
+to-report ability
+  let group (turtles-on neighbors)
+  let size-of-group 1 + count group
+  if size-of-group = 1 [ report effort ]                       ; A lone agent keeps its unused effort, whatever its type (article, section 3.1).
+  let contributed contribution + sum [ contribution ] of group
+  report (effort - contribution) + synergy * contributed / size-of-group
+end
+
+; The small tolerance keeps floating-point rounding from deciding exact ties.
+to-report can-withstand-pressure?
+  report ability > pressure + 1e-9
 end
 
 ; Agents who are not able to withstand pressure move to one of the closest spots.
 to potentially-moving
-  ask turtles
-  [ ifelse contribution = effort
-    [ if ( synergy * effort * count turtles in-radius 1.5 with [ contribution = effort ] / count turtles in-radius 1.5 ) <= pressure
-      [ move-to min-one-of patches with [ not any? turtles-here ] [ distance myself ] ] ]
-    [ if ( effort + synergy * effort * count turtles in-radius 1.5 with [ contribution = effort ] / count turtles in-radius 1.5 ) <= pressure
-      [ move-to min-one-of patches with [ not any? turtles-here ] [ distance myself ] ] ] ]
+  ask turtles [ if not can-withstand-pressure? [ move-to-closest-empty-spot ] ]
 end
 
-; Agents who are not able to withstand pressure change their begavior.
+; Nearest first: the 4 orthogonal spots (distance 1), then the 4 diagonal ones, then the whole space.
+to move-to-closest-empty-spot
+  let spots neighbors4 with [ not any? turtles-here ]
+  if not any? spots [ set spots neighbors with [ not any? turtles-here ] ]
+  ifelse any? spots
+    [ move-to one-of spots
+      set any-change? true ]
+    [ set spots patches with [ not any? turtles-here ]
+      if any? spots
+        [ move-to min-one-of spots [ distance myself ]
+          set any-change? true ] ]
+end
+
+; Agents who are not able to withstand pressure change their behavior.
 to potentially-changing-behavior
   ask turtles
-  [ ifelse ( count turtles in-radius 1.5 = 1 )
-    [ if ( effort <= pressure )
-      [ ifelse color = orange
-        [ set color blue
-          set contribution 0 ]
-        [ set color orange
-          set contribution effort ] ] ]
-    [ ifelse ( contribution = effort )
-      [ if ( synergy * effort * count turtles in-radius 1.5 with [ contribution = effort ] /
-          count turtles in-radius 1.5 <= pressure )
-        [ set color blue
-          set contribution 0 ] ]
-      [ if ( effort + synergy * effort * count turtles in-radius 1.5 with [ contribution = effort ] /
-          count turtles in-radius 1.5 <= pressure )
-        [ set color orange
-          set contribution effort ] ] ] ]
+  [ if not can-withstand-pressure?
+    [ set contribution effort - contribution
+      set color ifelse-value (contribution = effort) [ orange ] [ blue ]
+      set any-change? true ] ]
 end
 
 ; Update global variables.
@@ -111,7 +121,7 @@ SLIDER
 46
 density
 density
-0
+.1
 1
 0.3
 .1
