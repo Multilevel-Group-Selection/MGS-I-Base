@@ -1,175 +1,102 @@
+"""MGS I Base v2.0, suggested revision. Same rules as the suggested NetLogo version."""
+import math
 import random
-import matplotlib.pyplot as plt
 
-# -----------
-# PARAMETERS
-# -----------
+# Social space (a torus).
+ROWS, COLS = 21, 21
 
-# Set size of social space.
-rows, cols = 21, 21
+# Parameters.  <======== The place to enter parameter values.
+INITIAL_PERCENT = 30
+DENSITY = 0.3
+PRESSURE = 7
+SYNERGY = 8
+EFFORT = 1
+TICK_MAX = 100
+SEED = None          # Set to an integer to make a run repeatable.
 
-# Set initial conditions.  <======== The place to enter parameter values.
-initial_percent = 30
-density = 0.3
-pressure = 7
-synergy = 8
-effort = 1
-
-# Set simulation length.
-tick_max = 100
-tick = 0
-
-# Population size is calculated from the size of
-# the social space and density.
-population = int(density * (cols - 1) * (rows - 1))
-
-# Prepare empty lists.
-x, y = [], []
-field = []
-
-# -------
-# METHODS
-# -------
-
-# 
-def setup():
-    for row in range(rows):
-        field.append([-1] * cols)
-    count = 0
-    while count != population:
-        px = random.randint(0, cols - 1)
-        py = random.randint(0, rows - 1)
-        if field[py][px] == -1:
-            field[py][px] = 0
-            count += 1
-    agents = ask_agents()
-    contrib_initial = int(initial_percent / 100.0 * population)
-    for agent in agents[:contrib_initial]:
-        field[agent[1]][agent[0]] = 1
-
-# 
-def ask_agents():
-    agents = []
-    for row in range(rows):
-        for col in range(cols):
-            if field[row][col] != -1:
-                agents.append((col, row))
-    random.shuffle(agents)
-    return agents
-
-# 
-def count_agents(effort):
-    count = 0
-    for row in range(rows):
-        for col in range(cols):
-            if effort == field[row][col]:
-                count += 1
-    return count
-
-# 
-def count_agents_in_Moore(px, py, contribution):
-    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1),
-            (1, 1), (1, -1), (-1, 1), (-1, -1)]
-
-    count = 1 if field[py][px] == contribution else 0
-    for d in dirs:
-        mx = (px + d[0]) % cols
-        my = (py + d[1]) % rows
-        if field[my][mx] == contribution: count += 1
-    return count
-
-# 
-def count_agents_in_Moore_any(px, py):
-    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1),
-            (1, 1), (1, -1), (-1, 1), (-1, -1)]
-
-    count = 1
-    for d in dirs:
-        mx = (px + d[0]) % cols
-        my = (py + d[1]) % rows
-        if field[my][mx] != -1: count += 1
-    return count
-
-# 
-def move_to(px, py):
-    can_move = []
-    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1),
-            (1, 1), (1, -1), (-1, 1), (-1, -1)]
-
-    for d in dirs:
-        mx = (px + d[0]) % cols
-        my = (py + d[1]) % rows
-        if field[my][mx] == -1: can_move.append((mx, my))
-
-    if len(can_move) > 0:
-        move = random.choice(can_move)
-        field[move[1]][move[0]] = field[py][px]
-        field[py][px] = -1
-
-# 
-def potentially_moving():
-    for col, row in ask_agents():
-        if effort == field[row][col]:
-            if synergy * effort * count_agents_in_Moore(col, row, effort) /\
-            count_agents_in_Moore_any(col, row) <= pressure:
-                move_to(col, row)
-        elif 0 == field[row][col]:
-            if effort + synergy * effort * count_agents_in_Moore(col, row, effort) /\
-            count_agents_in_Moore_any(col, row) <= pressure:
-                move_to(col, row)
-
-# 
-def potentially_changing_behavior():
-    for col, row in ask_agents():
-        if field[row][col] != -1:
-            if count_agents_in_Moore_any(col, row) == 1:
-                if effort <= pressure:
-                    if field[row][col] == 1:
-                        field[row][col] = 0
-                    else:
-                        field[row][col] = 1
-            else:
-                if field[row][col] == effort:
-                    if synergy * effort * count_agents_in_Moore(col, row, effort) /\
-            count_agents_in_Moore_any(col, row) <= pressure:
-                        field[row][col] = 0
-                else:
-                    if effort + synergy * effort * count_agents_in_Moore(col, row, effort) /\
-            count_agents_in_Moore_any(col, row) <= pressure:
-                        field[row][col] = 1
+TOLERANCE = 1e-9     # Keeps floating-point rounding from deciding exact ties.
+EMPTY = -1           # Spots hold EMPTY, 0 (non-contributor) or 1 (contributor).
 
 
-# ----------
-# SIMULATION
-# ----------                        
-
-# 
-setup()
-x.append(tick)
-y.append((count_agents(1) * 1.0 / (count_agents(1) + count_agents(0)) * 100))
-#print ("tick: %d  %f%% contrib: %d non-contrib: %d population: %d" %\
-#    (tick, (count_agents(1) * 1.0 / (count_agents(1) + count_agents(0)) * 100), count_agents(1), count_agents(0), count_agents(1) + count_agents(0)))
-while True:
-    tick += 1
-    potentially_moving()
-    potentially_changing_behavior()
-    percent = (count_agents(1) * 1.0 / (count_agents(1) + count_agents(0)) * 100)
-#    print ("tick: %d  %f%% contrib: %d non-contrib: %d population: %d" %\
-#    (tick, percent, count_agents(1), count_agents(0), count_agents(1) + count_agents(0)))
-    x.append(tick)
-    y.append(percent)
-    if count_agents(1) == population or count_agents(1) == 0 or tick > tick_max:
-        break;
+def spots_by_distance():
+    """Offsets to every other spot, grouped from the nearest distance to the farthest."""
+    groups = {}
+    for dx in range(-(COLS // 2), COLS - COLS // 2):
+        for dy in range(-(ROWS // 2), ROWS - ROWS // 2):
+            if (dx, dy) != (0, 0):
+                groups.setdefault(dx * dx + dy * dy, []).append((dx, dy))
+    return [groups[d] for d in sorted(groups)]
 
 
-# --------
-# PLOTTING
-# --------
+DISTANCE_GROUPS = spots_by_distance()
+NEIGHBORS = {(x, y): [((x + dx) % COLS, (y + dy) % ROWS)
+                      for group in DISTANCE_GROUPS[:2] for dx, dy in group]
+             for x in range(COLS) for y in range(ROWS)}
 
-# 
-plt.plot(x, y)
-plt.ylim(ymin=0)
-plt.title('Contributors')
-plt.xlabel('ticks')
-plt.ylabel('% of population')
-plt.show()
+
+def simulate(density=DENSITY, initial_percent=INITIAL_PERCENT, pressure=PRESSURE,
+             synergy=SYNERGY, effort=EFFORT, tick_max=TICK_MAX, seed=SEED):
+    """Return the percent of contributors at tick 0, 1, 2, ..."""
+    rng = random.Random(seed)
+    population = round(density * (COLS - 1) * (ROWS - 1))
+    if population < 1:
+        raise ValueError("density is too low: there are no agents")
+    contributors = math.ceil(initial_percent * population / 100 - TOLERANCE)
+
+    agents = rng.sample(list(NEIGHBORS), population)
+    field = dict.fromkeys(NEIGHBORS, EMPTY)
+    for i, spot in enumerate(agents):
+        field[spot] = 1 if i < contributors else 0
+
+    def withstands(spot):
+        group = [field[s] for s in NEIGHBORS[spot] if field[s] != EMPTY]
+        if not group:                       # A lone agent keeps its unused effort.
+            ability = effort
+        else:
+            own = field[spot]
+            ability = (effort * (1 - own)
+                       + synergy * effort * (own + sum(group)) / (len(group) + 1))
+        return ability > pressure + TOLERANCE
+
+    def closest_empty(spot):
+        x, y = spot
+        for group in DISTANCE_GROUPS:
+            empty = [s for s in (((x + dx) % COLS, (y + dy) % ROWS) for dx, dy in group)
+                     if field[s] == EMPTY]
+            if empty:
+                return rng.choice(empty)
+        return None
+
+    history = [100 * contributors / population]
+    for _ in range(tick_max):
+        changed = False
+        rng.shuffle(agents)
+        for i, spot in enumerate(agents):
+            if not withstands(spot):
+                target = closest_empty(spot)
+                if target is not None:
+                    field[target], field[spot] = field[spot], EMPTY
+                    agents[i] = target
+                    changed = True
+        rng.shuffle(agents)
+        for spot in agents:
+            if not withstands(spot):
+                field[spot] = 1 - field[spot]
+                changed = True
+        count = sum(field[spot] for spot in agents)
+        history.append(100 * count / population)
+        if count in (0, population) or not changed:
+            break
+    return history
+
+
+if __name__ == "__main__":
+    import matplotlib.pyplot as plt
+
+    history = simulate()
+    plt.plot(range(len(history)), history)
+    plt.ylim(bottom=0)
+    plt.title('Contributors')
+    plt.xlabel('ticks')
+    plt.ylabel('% of population')
+    plt.show()
