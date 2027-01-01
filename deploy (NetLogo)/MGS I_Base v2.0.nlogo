@@ -1,4 +1,4 @@
-; The Multilevel Group Selection I (MGS I) v2.0
+; The Multilevel Group Selection I (MGS I), version 2.0.0
 
 ; General variables.
 globals
@@ -362,7 +362,7 @@ Wilson, D. S., & Sober, E. (1994). Reintroducing group selection to the human be
 Wilson, D. S., & Wilson, E. O. (2007). Rethinking the Theoretical Foundation of Sociobiology. The Quarterly Review of Biology, 82(4), 327–348. https://doi.org/10.1086/522809
 
 ## HOW TO CITE
-Sotnik, G., Shannon, T. T., & Wakeland, W. W. (2021). Multilevel Group Selection I (2.0) [NetLogo]. https://github.com/Multilevel-Group-Selection 
+Sotnik, G., Shannon, T. T., & Wakeland, W. W. (2021). Multilevel Group Selection I (Version 2.0.0) [NetLogo]. https://github.com/Multilevel-Group-Selection 
 
 ## COPYRIGHT AND LICENSE
 Copyright (C) 2021 Garry Sotnik, Thaddeus T. Shannon, & Wayne W. Wakeland

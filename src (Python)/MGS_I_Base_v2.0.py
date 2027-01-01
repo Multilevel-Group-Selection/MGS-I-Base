@@ -1,4 +1,4 @@
-"""MGS I Base v2.0, suggested revision. Same rules as the suggested NetLogo version."""
+"""MGS I Base, version 2.0.0. Same rules as the NetLogo version."""
 import math
 import random
 
