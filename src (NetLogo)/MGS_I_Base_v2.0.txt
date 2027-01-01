@@ -1,4 +1,4 @@
-; The Multilevel Group Selection I (MGS I) v2.0
+; The Multilevel Group Selection I (MGS I), version 2.0.0
 
 ; General variables.
 globals
